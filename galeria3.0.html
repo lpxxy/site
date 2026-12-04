@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Viewport: tela cheia, áreas seguras, sem zoom da página -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Minhas Fotos</title>
+<!-- PWA / tela cheia -->
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Minhas Fotos">
+<link rel="apple-touch-icon" id="touchIcon" href="">
+<link rel="manifest" id="manifestLink" href="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --azul:#1F3A8A; --verde:#16A34A; --cinza:#6B7280; --amarelo:#FACC15;
+  --azul-claro:#C7D0E6; --cinza-claro:#E5E7EB;
+  /* >>> PROPORÇÃO DA MOLDURA (largura ÷ altura). Suas fotos vão de 0,62 a 0,69; 0,65 é a média e corta no máximo ~5%. <<< */
+  --proporcao:.65;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#fff;touch-action:manipulation;overscroll-behavior:none}
+body{
+  font-family:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
+  height:100vh;height:100dvh;display:flex;flex-direction:column;color:#111827;
+  padding-top:env(safe-area-inset-top);
+  user-select:none;-webkit-user-select:none;
+}
+button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
+svg{display:block}
+
+/* ===== Cabeçalho (fixo no topo) ===== */
+header{display:flex;justify-content:space-between;align-items:center;
+  padding:6px max(16px,env(safe-area-inset-left)) 2px max(16px,env(safe-area-inset-right));flex:none}
+#logo{width:40px;height:40px;object-fit:contain;border-radius:8px}
+#fechar{width:40px;height:40px;display:grid;place-items:center;color:var(--azul)}
+
+/* ===== Título ===== */
+.titulo{flex:none;align-self:center;margin:2px 0 6px;background:var(--amarelo);color:#1F2937;
+  font-weight:600;font-size:10px;padding:2px 10px;border-radius:0px}
+
+/* ===== Carrossel ===== */
+#carrossel{
+  flex:1 1 auto;min-height:0; /* ocupa todo o espaço livre entre o título e os controles */
+  display:flex;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;scroll-behavior:smooth;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  touch-action:pan-x;cursor:grab;
+}
+#carrossel::-webkit-scrollbar{display:none}
+#carrossel.arrastando{cursor:grabbing;scroll-snap-type:none;scroll-behavior:auto}
+.pagina{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;
+  container-type:size;  /* permite medir a área livre com cqw/cqh */
+  display:flex;justify-content:center;align-items:center;padding:4px 0 8px}
+.moldura{position:relative;flex:none;width:92%;height:100%;  /* reserva para navegadores antigos */
+  /* A moldura mantém a proporção e usa o maior tamanho que cabe na área livre (máx. 94% da largura) */
+  width:min(94cqw,calc(100cqh * var(--proporcao)));
+  height:min(100cqh,calc(94cqw / var(--proporcao)));
+  border-radius:12px;overflow:hidden;
+  background:var(--cinza-claro);box-shadow:0 6px 18px rgba(17,24,39,.16)}
+.moldura::after{content:"Sua foto aqui";position:absolute;inset:0;display:grid;place-items:center;
+  color:var(--cinza);font-size:15px}
+.moldura img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;z-index:1;  /* troque 30% por 50% para centralizar; ou use object-fit:contain para não cortar nada */
+ 
+  -webkit-user-drag:none;user-drag:none;pointer-events:none}
+.moldura img:not([src]){display:none}   /* sem src = mostra o placeholder */
+
+/* ===== Faixa de controles ===== */
+.controles{flex:none;position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  padding:4px 4% 10px}
+.btn-q{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;
+  box-shadow:0 3px 8px rgba(17,24,39,.18)}
+#lupa{background:var(--cinza-claro);color:#374151}
+#mais{background:var(--verde);color:#fff}
+.dots{display:flex;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--azul-claro);padding:0;transition:background .2s,transform .2s}
+.dot.ativo{background:var(--azul);transform:scale(1.15)}
+.dir{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#prox{width:36px;height:44px;display:grid;place-items:center;color:#2563EB}
+#menuFoto{position:absolute;right:4%;bottom:78px;background:#fff;border-radius:12px;padding:6px;z-index:20;
+  box-shadow:0 8px 24px rgba(17,24,39,.22);display:none}
+#menuFoto.aberto{display:block}
+#menuFoto button{padding:12px 18px;font-size:15px;font-weight:500;border-radius:8px;color:var(--azul);white-space:nowrap}
+#menuFoto button:active{background:var(--cinza-claro)}
+
+/* ===== Barra inferior ===== */
+nav{flex:none;position:relative;height:calc(68px + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);background:#fff;box-shadow:0 -1px 6px rgba(17,24,39,.1);
+  display:grid;grid-template-columns:repeat(5,1fr);align-items:center}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--cinza)}
+nav button.ativo{color:var(--azul)}
+nav .qr{width:64px;height:64px;border-radius:50%;background:var(--verde);color:#fff;
+  margin:-30px auto 0;justify-content:center;box-shadow:0 5px 14px rgba(22,163,74,.45)}
+
+/* ===== Visualização ampliada (zoom) ===== */
+#visor{position:fixed;inset:0;z-index:100;background:#000;display:none;touch-action:none;overflow:hidden}
+#visor.aberto{display:block}
+#visor img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;transform-origin:center;
+  will-change:transform;-webkit-user-drag:none}
+#fecharVisor{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:16px;width:44px;height:44px;
+  border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;z-index:2}
+</style>
+</head>
+<body>
+
+<!-- ===== CABEÇALHO ===== -->
+<header>
+  <!-- >>> TROCAR A LOGO: altere o src abaixo (ex.: src="logo.png"). Tamanho 40x40 px. <<< -->
+  <img id="logo" alt="Logo" src="image.png">
+  <button id="fechar" aria-label="Fechar">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+  </button>
+</header>
+
+<div class="titulo">Documento de Identificação</div>
+
+<!-- ===== CARROSSEL (só esta área desliza) ===== -->
+<!-- >>> TROCAR AS FOTOS: coloque src="caminho/da-foto.jpg" em cada <img> (foto1 a foto4). Sem src, aparece o placeholder. <<< -->
+<main id="carrossel">
+  <section class="pagina"><div class="moldura"><img id="foto1" alt="Foto 1" draggable="false"></div></section>
+  <section class="pagina"><div class="moldura"><img id="foto2" alt="Foto 2" src="segunda.jpg" draggable="false"></div></section>
+  <section class="pagina"><div class="moldura"><img id="foto3" alt="Foto 3" src="terceira.jpg" draggable="false"></div></section>
+  <section class="pagina"><div class="moldura"><img id="foto4" alt="Foto 4" src="ultima.jpg" draggable="false"></div></section>
+</main>
+
+<!-- ===== CONTROLES ===== -->
+<div class="controles">
+  <button class="btn-q" id="lupa" aria-label="Ampliar foto">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.8v5.4M7.8 10.5h5.4"/></svg>
+  </button>
+  <div class="dots" id="dots">
+    <button class="dot ativo" aria-label="Foto 1"></button><button class="dot" aria-label="Foto 2"></button>
+    <button class="dot" aria-label="Foto 3"></button><button class="dot" aria-label="Foto 4"></button>
+  </div>
+  <div class="dir">
+    <button id="prox" aria-label="Próxima foto">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <button class="btn-q" id="mais" aria-label="Mais opções">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>
+    </button>
+  </div>
+  <div id="menuFoto"><button id="trocar">Trocar foto</button></div>
+</div>
+<input type="file" id="arquivo" accept="image/*" hidden>
+
+<!-- ===== BARRA INFERIOR ===== -->
+<nav>
+  <button class="ativo">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Início</button>
+  <button>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h6"/></svg>Lista</button>
+  <button class="qr" aria-label="QR code">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/></svg></button>
+  <button>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7a2 2 0 012-2h13v3"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16.5" cy="13.5" r="1.2" fill="currentColor"/></svg>Carteira</button>
+  <button>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button>
+</nav>
+
+<!-- ===== VISOR COM ZOOM ===== -->
+<div id="visor"><img id="visorImg" alt="Foto ampliada">
+  <button id="fecharVisor" aria-label="Fechar visualização">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const car = $('carrossel'), dots = [...document.querySelectorAll('.dot')];
+const imgs = [1,2,3,4].map(n => $('foto'+n));
+const total = imgs.length;
+let atual = 0;
+
+/* ---------- PWA: manifest e ícone gerados no próprio arquivo ---------- */
+(function pwa(){
+  const c = document.createElement('canvas'); c.width = c.height = 192;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1F3A8A'; g.fillRect(0,0,192,192);
+  g.fillStyle = '#FACC15'; g.fillRect(36,60,120,72);
+  g.fillStyle = '#16A34A'; g.beginPath(); g.arc(96,96,22,0,7); g.fill();
+  const icone = c.toDataURL('image/png');
+  $('touchIcon').href = icone;
+  const m = {name:'Minhas Fotos', short_name:'Fotos', display:'fullscreen', orientation:'portrait',
+    start_url: location.href, background_color:'#ffffff', theme_color:'#ffffff',
+    icons:[{src:icone, sizes:'192x192', type:'image/png'}]};
+  $('manifestLink').href = URL.createObjectURL(new Blob([JSON.stringify(m)], {type:'application/manifest+json'}));
+})();
+
+/* ---------- Bloqueio de zoom da página (iOS e outros) ---------- */
+['gesturestart','gesturechange','gestureend'].forEach(e => document.addEventListener(e, ev => ev.preventDefault()));
+document.addEventListener('dblclick', e => e.preventDefault());
+
+/* ---------- Navegação do carrossel ---------- */
+function irPara(i){ car.scrollTo({left: i * car.clientWidth, behavior:'smooth'}); }
+function atualizaDots(){
+  atual = Math.max(0, Math.min(total-1, Math.round(car.scrollLeft / car.clientWidth)));
+  dots.forEach((d,i) => d.classList.toggle('ativo', i === atual));
+}
+let raf; car.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(atualizaDots); }, {passive:true});
+dots.forEach((d,i) => d.addEventListener('click', () => irPara(i)));
+$('prox').addEventListener('click', () => irPara((atual + 1) % total));   // na última, volta à primeira
+addEventListener('resize', () => car.scrollTo({left: atual * car.clientWidth, behavior:'auto'}));
+
+/* Arrastar com o mouse (no celular o deslize de toque já é nativo) */
+let arr = false, x0 = 0, s0 = 0;
+car.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse') return;
+  arr = true; x0 = e.clientX; s0 = car.scrollLeft; car.classList.add('arrastando'); car.setPointerCapture(e.pointerId);
+});
+car.addEventListener('pointermove', e => { if (arr) car.scrollLeft = s0 - (e.clientX - x0); });
+const solta = () => {
+  if (!arr) return; arr = false; car.classList.remove('arrastando');
+  irPara(Math.max(0, Math.min(total-1, Math.round(car.scrollLeft / car.clientWidth))));
+};
+car.addEventListener('pointerup', solta); car.addEventListener('pointercancel', solta);
+
+/* ---------- Menu "Trocar foto" ---------- */
+const menu = $('menuFoto');
+$('mais').addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('aberto'); });
+document.addEventListener('click', () => menu.classList.remove('aberto'));
+$('trocar').addEventListener('click', () => $('arquivo').click());
+
+/* ---------- Armazenamento no aparelho (IndexedDB) ---------- */
+let db;
+const abreDB = () => new Promise(res => {
+  const r = indexedDB.open('galeria-fotos', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('fotos');
+  r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+});
+const salva = (i, blob) => new Promise(res => { if (!db) return res();
+  const t = db.transaction('fotos','readwrite'); t.objectStore('fotos').put(blob, 'foto'+(i+1)); t.oncomplete = t.onerror = res; });
+const le = i => new Promise(res => { if (!db) return res(null);
+  const q = db.transaction('fotos').objectStore('fotos').get('foto'+(i+1)); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+const mostra = (i, blob) => { const antigo = imgs[i].dataset.url; if (antigo) URL.revokeObjectURL(antigo);
+  const u = URL.createObjectURL(blob); imgs[i].dataset.url = u; imgs[i].src = u; };
+
+$('arquivo').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; menu.classList.remove('aberto');
+  if (!f || !f.type.startsWith('image/')) return;
+  mostra(atual, f);              // coloca na página atual
+  await salva(atual, f);         // guarda para a próxima abertura
+});
+(async () => { db = await abreDB(); for (let i = 0; i < total; i++) { const b = await le(i); if (b) mostra(i, b); } })();
+
+/* ---------- Visor em tela cheia com pinch-to-zoom ---------- */
+const visor = $('visor'), vImg = $('visorImg');
+let esc = 1, tx = 0, ty = 0; const pts = new Map(); let dist0 = 0, esc0 = 1, ultimoToque = 0;
+const aplica = () => vImg.style.transform = `translate(${tx}px,${ty}px) scale(${esc})`;
+const reseta = () => { esc = 1; tx = ty = 0; aplica(); };
+$('lupa').addEventListener('click', () => {
+  const im = imgs[atual]; if (!im.getAttribute('src')) return;   // sem foto, nada a ampliar
+  vImg.src = im.src; reseta(); visor.classList.add('aberto');
+});
+$('fecharVisor').addEventListener('click', () => visor.classList.remove('aberto'));
+const dd = () => { const [a,b] = [...pts.values()]; return Math.hypot(a.x-b.x, a.y-b.y); };
+visor.addEventListener('pointerdown', e => {
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); visor.setPointerCapture(e.pointerId);
+  if (pts.size === 2) { dist0 = dd(); esc0 = esc; }
+});
+visor.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  if (pts.size === 2) { pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); esc = Math.min(6, Math.max(1, esc0 * dd() / dist0)); }
+  else if (esc > 1) { tx += e.clientX - p.x; ty += e.clientY - p.y; }
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (esc === 1) { tx = ty = 0; } aplica();
+});
+const fim = e => {
+  if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+  const agora = Date.now();
+  if (e.type === 'pointerup' && pts.size === 0 && e.target === vImg) {      // toque duplo alterna o zoom
+    if (agora - ultimoToque < 300) { esc = esc > 1 ? 1 : 2.5; if (esc === 1) tx = ty = 0; aplica(); }
+    ultimoToque = agora;
+  }
+  if (esc <= 1) reseta();
+};
+visor.addEventListener('pointerup', fim); visor.addEventListener('pointercancel', fim);
+visor.addEventListener('wheel', e => { e.preventDefault(); esc = Math.min(6, Math.max(1, esc - e.deltaY * 0.002)); if (esc === 1) tx = ty = 0; aplica(); }, {passive:false});
+</script>
+</body>
+</html>
